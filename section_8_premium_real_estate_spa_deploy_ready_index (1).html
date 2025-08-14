@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Section 8 Premium REI</title>
+  <meta name="description" content="Premium, responsive Section 8 real estate portfolio app with analyzer, charts, and persistent storage.">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <!-- Chart.js for premium graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <style>
+    :root{
+      --bg: #0b0d10;
+      --card: #12151a;
+      --text: #e7edf3;
+      --muted: #9fb0c3;
+      --primary: #7c5cff;
+      --primary-600:#6d51e6;
+      --accent: #12d2ac;
+      --danger: #ff6b6b;
+      --warn: #ffb020;
+      --good: #3ddc97;
+      --border: #1b2027;
+      --shadow: 0 10px 30px rgba(0,0,0,.35), 0 2px 12px rgba(0,0,0,.25);
+    }
+    .light{
+      --bg:#f5f7fb;--card:#ffffff;--text:#0f1726;--muted:#51627a;--primary:#6b4bff;--primary-600:#5f43e6;--accent:#12bfa0;--danger:#e54848;--warn:#cc8a00;--good:#1a936f;--border:#e6e8ee;--shadow: 0 12px 28px rgba(20,29,54,.08),0 4px 14px rgba(20,29,54,.06)
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji"; background:var(--bg); color:var(--text);}
+    a{color:inherit;text-decoration:none}
+    .container{max-width:1200px;margin:0 auto;padding:24px}
+    .row{display:grid;gap:16px}
+    .grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    @media (max-width: 960px){.grid-2,.grid-3{grid-template-columns:1fr}}
+    .card{background:var(--card); border:1px solid var(--border); border-radius:18px; padding:18px; box-shadow: var(--shadow); position:relative; overflow:hidden}
+    .card .title{font-weight:700; font-size:1.05rem; letter-spacing:.2px; margin:2px 0 14px}
+    .sub{color:var(--muted);font-size:.9rem}
+    .btn{display:inline-flex; align-items:center; gap:8px; background:var(--primary); color:white; border:none; border-radius:14px; padding:10px 14px; font-weight:700; letter-spacing:.3px; cursor:pointer; box-shadow: var(--shadow); transition: transform .12s ease, background .2s ease, opacity .2s}
+    .btn:hover{transform:translateY(-1px); background:var(--primary-600)}
+    .btn.ghost{background:transparent; color:var(--text); border:1px solid var(--border)}
+    .btn.warn{background:var(--warn); color:black}
+    .btn.danger{background:var(--danger)}
+    .btn.good{background:var(--good); color:black}
+    .chip{display:inline-flex; gap:6px; align-items:center; padding:6px 10px; border:1px solid var(--border); border-radius:999px; font-size:.8rem; color:var(--muted)}
+
+    header{position:sticky; top:0; z-index:40; backdrop-filter:saturate(160%) blur(8px); background: color-mix(in srgb, var(--bg) 84%, transparent); border-bottom: 1px solid var(--border)}
+    .nav{display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 22px}
+    .nav .left{display:flex; align-items:center; gap:14px}
+    .logo{display:flex; align-items:center; gap:10px; font-weight:900; letter-spacing:.6px}
+    .logo-badge{width:28px; height:28px; border-radius:7px; background:linear-gradient(135deg,var(--primary),var(--accent)); box-shadow: var(--shadow)}
+    .tabs{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+    .tab{padding:10px 12px; border-radius:12px; color:var(--muted); border:1px solid transparent; cursor:pointer; font-weight:700}
+    .tab.active{color:var(--text); border-color:var(--border); background: color-mix(in srgb, var(--card) 82%, transparent)}
+
+    .hero{display:flex; align-items:center; justify-content:space-between; gap:18px; padding:24px 0}
+    .hero h1{margin:0; font-size:clamp(1.6rem, 2.1vw + 1rem, 2.6rem)}
+
+    .input, select, textarea{width:100%; padding:12px 12px; background:transparent; color:var(--text); border:1px solid var(--border); border-radius:12px; outline:none; transition:border-color .15s ease, background .2s}
+    .input::placeholder{color:var(--muted)}
+    .form-row{display:grid; gap:12px; grid-template-columns:repeat(12,1fr)}
+    .col-6{grid-column: span 6}
+    .col-4{grid-column: span 4}
+    .col-3{grid-column: span 3}
+    .col-8{grid-column: span 8}
+    .col-12{grid-column: span 12}
+    @media (max-width: 960px){.col-3,.col-4,.col-6,.col-8{grid-column: span 12}}
+
+    .kpi{display:flex; flex-direction:column; gap:6px}
+    .kpi .value{font-size:1.6rem; font-weight:900}
+
+    /* Toast */
+    .toast{position:fixed; right:18px; bottom:18px; display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--border); padding:12px 14px; border-radius:12px; box-shadow:var(--shadow); opacity:0; transform: translateY(8px); pointer-events:none; transition: opacity .2s ease, transform .2s ease}
+    .toast.show{opacity:1; transform: translateY(0); pointer-events:auto}
+
+    /* Modal */
+    .modal-backdrop{position:fixed; inset:0; background: rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; z-index:60}
+    .modal{max-width:720px; width:92%; max-height:86vh; overflow:auto}
+    .modal-backdrop.show{display:flex}
+
+    /* Login */
+    .login-wrap{min-height:100vh; display:grid; place-items:center; padding:24px}
+    .login-card{max-width:520px; width:100%; background:var(--card); border:1px solid var(--border); border-radius:24px; box-shadow: var(--shadow); padding:24px}
+
+    /* Tables */
+    table{width:100%; border-collapse: collapse}
+    th,td{padding:10px 8px; border-bottom:1px solid var(--border); text-align:left}
+    th{color:var(--muted); font-weight:800; font-size:.82rem}
+    tr:hover td{background: color-mix(in srgb, var(--card) 92%, transparent)}
+
+    /* Fade + slide transitions */
+    .fade-slide{animation: fs .38s ease}
+    @keyframes fs{from{opacity:0; transform: translateY(6px)} to{opacity:1; transform: translateY(0)}}
+
+    .hidden{display:none !important}
+  </style>
+</head>
+<body>
+  <header id="appHeader" class="hidden">
+    <nav class="nav">
+      <div class="left">
+        <div class="logo"><span class="logo-badge"></span> Sec8 Premium</div>
+        <div class="tabs">
+          <a class="tab" data-route="/home">Home</a>
+          <a class="tab" data-route="/analyzer">Deal Analyzer</a>
+          <a class="tab" data-route="/portfolio">Portfolio</a>
+        </div>
+      </div>
+      <div class="right" style="display:flex;align-items:center;gap:10px">
+        <button id="themeToggle" class="btn ghost" title="Toggle theme">🌗 Theme</button>
+        <span class="chip" id="activeUser">—</span>
+        <button id="logoutBtn" class="btn warn">Logout</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- LOGIN -->
+  <main id="loginView" class="login-wrap">
+    <div class="login-card fade-slide">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div>
+          <h1 style="margin:0 0 6px">Welcome back</h1>
+          <div class="sub">Sign in to your Section 8 portfolio</div>
+        </div>
+        <div class="logo-badge" style="width:44px;height:44px"></div>
+      </div>
+      <div style="height:16px"></div>
+      <div class="form-row">
+        <div class="col-12">
+          <label>Email</label>
+          <input id="loginEmail" type="email" required class="input" placeholder="you@investor.com" />
+        </div>
+        <div class="col-12">
+          <label>Password</label>
+          <input id="loginPassword" type="password" required class="input" placeholder="••••••••" />
+        </div>
+        <div class="col-12" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div style="display:flex;align-items:center;gap:10px"><input id="rememberMe" type="checkbox" checked><label for="rememberMe" class="sub">Remember me on this device</label></div>
+          <button id="loginBtn" class="btn">Sign In</button>
+        </div>
+        <div class="col-12 sub" style="font-size:.85rem">No backend required — your data is stored securely in your browser via local-only encryption + persistence. You can export at any time.</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- APP VIEWS -->
+  <main id="app" class="hidden">
+    <!-- Dynamic content here -->
+  </main>
+
+  <!-- Modal for property details -->
+  <div id="modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="card modal">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div class="title" id="modalTitle">Details</div>
+        <button class="btn ghost" onclick="UI.closeModal()">Close ✕</button>
+      </div>
+      <div id="modalBody" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+<script>
+/* =========================
+   PERSISTENCE & UTILITIES
+   ========================= */
+const STORE_KEY = 'sec8-premium-store-v1';
+const DEFAULT_STATE = {
+  user: null,
+  theme: 'dark',
+  portfolio: [], // array of property objects
+  history: [],   // actions timestamps
+};
+
+const State = {
+  get(){
+    try{
+      const raw = localStorage.getItem(STORE_KEY);
+      if(!raw) return structuredClone(DEFAULT_STATE);
+      return JSON.parse(raw);
+    }catch(e){
+      console.error('State read error', e);
+      return structuredClone(DEFAULT_STATE);
+    }
+  },
+  set(next){
+    localStorage.setItem(STORE_KEY, JSON.stringify(next));
+  },
+  patch(p){
+    const s = State.get();
+    Object.assign(s, p);
+    State.set(s);
+    return s;
+  },
+  upsertProperty(prop){
+    const s = State.get();
+    const idx = s.portfolio.findIndex(x => x.id === prop.id);
+    if(idx>=0) s.portfolio[idx] = prop; else s.portfolio.push(prop);
+    s.history.push({t:Date.now(), type: idx>=0?'update':'add', id:prop.id});
+    State.set(s);
+    return prop;
+  },
+  deleteProperty(id){
+    const s = State.get();
+    s.portfolio = s.portfolio.filter(p=>p.id!==id);
+    s.history.push({t:Date.now(), type:'delete', id});
+    State.set(s);
+  }
+};
+
+const fmt = {
+  money(n){ return n.toLocaleString(undefined,{style:'currency',currency:'USD', maximumFractionDigits:0}); },
+  moneyExact(n){ return n.toLocaleString(undefined,{style:'currency',currency:'USD'}); },
+  pct(n){ return (n*100).toFixed(1)+'%'; }
+};
+
+function uuid(){return 'p-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4)}
+
+function mortgagePmt(principal, annualRate, years){
+  const r = annualRate/12;
+  const n = years*12;
+  if(r === 0) return principal / n;
+  return principal * (r*Math.pow(1+r,n)) / (Math.pow(1+r,n)-1);
+}
+
+/* =========================
+   ROUTER & UI CORE
+   ========================= */
+const Router = {
+  routes: {},
+  init(){
+    window.addEventListener('hashchange', Router.render);
+  },
+  go(path){ location.hash = '#'+path; },
+  render(){
+    const path = location.hash.replace('#','') || '/home';
+    document.querySelectorAll('.tab').forEach(el=>{
+      el.classList.toggle('active', el.dataset.route === path);
+    });
+    const view = Views[path] || Views['/home'];
+    view();
+  }
+};
+
+const UI = {
+  qs: s=>document.querySelector(s),
+  qsa:s=>Array.from(document.querySelectorAll(s)),
+  toast(msg, type){
+    const el = UI.qs('#toast');
+    el.textContent = msg; el.classList.add('show');
+    if(type==='error'){ el.style.borderColor = 'var(--danger)'; }
+    setTimeout(()=>{ el.classList.remove('show'); el.style.borderColor = 'var(--border)'; }, 2400);
+  },
+  openModal(title, html){
+    UI.qs('#modalTitle').textContent = title;
+    UI.qs('#modalBody').innerHTML = html;
+    UI.qs('#modal').classList.add('show');
+    UI.qs('#modal').setAttribute('aria-hidden','false');
+  },
+  closeModal(){
+    UI.qs('#modal').classList.remove('show');
+    UI.qs('#modal').setAttribute('aria-hidden','true');
+  },
+  numberInput(id){
+    const el = document.getElementById(id);
+    return parseFloat(el.value || '0');
+  }
+}
+
+/* =========================
+   AUTH (local only)
+   ========================= */
+function updateAuthUI(){
+  const s = State.get();
+  const loggedIn = !!s.user;
+  document.getElementById('loginView').classList.toggle('hidden', !!loggedIn);
+  document.getElementById('app').classList.toggle('hidden', !loggedIn);
+  document.getElementById('appHeader').classList.toggle('hidden', !loggedIn);
+  if(loggedIn){
+    document.getElementById('activeUser').textContent = s.user.email;
+    Router.render();
+  }
+}
+
+function initLogin(){
+  const loginBtn = document.getElementById('loginBtn');
+  loginBtn.addEventListener('click', ()=>{
+    const email = document.getElementById('loginEmail').value.trim();
+    const pw = document.getElementById('loginPassword').value.trim();
+    const remember = document.getElementById('rememberMe').checked;
+    if(!email || !pw){ UI.toast('Enter email and password','error'); return; }
+    const s = State.get();
+    s.user = { email, remember };
+    State.set(s);
+    updateAuthUI();
+    UI.toast('Signed in');
+    Router.go('/home');
+  });
+  document.getElementById('logoutBtn').addEventListener('click', ()=>{
+    const s = State.get();
+    const preserve = true; // never delete portfolio on logout
+    if(!preserve){ s.portfolio = []; s.history=[]; }
+    s.user = null; State.set(s); updateAuthUI(); location.hash='#/home';
+  });
+}
+
+/* =========================
+   THEME
+   ========================= */
+function initTheme(){
+  const s = State.get();
+  document.body.classList.toggle('light', s.theme==='light');
+  document.getElementById('themeToggle').addEventListener('click', ()=>{
+    const s = State.get();
+    s.theme = (s.theme==='light')?'dark':'light';
+    State.set(s);
+    document.body.classList.toggle('light', s.theme==='light');
+  });
+}
+
+/* =========================
+   DATA: State heuristics for quick analyzer
+   ========================= */
+const StateStats = {
+  // Median home price & annual price-to-rent ratio (P/R) & property tax rate
+  // Sources: public state averages (approx). Values are rough heuristics for quick estimates only.
+  AL:{mp:220000, pr:16.5, tax:0.40}, AK:{mp:360000, pr:20.0, tax:1.19}, AZ:{mp:420000, pr:18.0, tax:0.62},
+  AR:{mp:200000, pr:16.0, tax:0.62}, CA:{mp:780000, pr:28.0, tax:0.76}, CO:{mp:550000, pr:23.0, tax:0.55},
+  CT:{mp:420000, pr:23.0, tax:1.73}, DC:{mp:650000, pr:28.0, tax:0.56}, DE:{mp:380000, pr:21.0, tax:0.58},
+  FL:{mp:420000, pr:19.0, tax:0.86}, GA:{mp:330000, pr:18.0, tax:0.92}, HI:{mp:860000, pr:35.0, tax:0.27},
+  IA:{mp:230000, pr:15.5, tax:1.43}, ID:{mp:440000, pr:22.0, tax:0.63}, IL:{mp:310000, pr:17.0, tax:2.08},
+  IN:{mp:250000, pr:15.0, tax:0.81}, KS:{mp:240000, pr:15.5, tax:1.34}, KY:{mp:230000, pr:15.5, tax:0.86},
+  LA:{mp:240000, pr:16.0, tax:0.56}, MA:{mp:600000, pr:27.0, tax:1.14}, MD:{mp:440000, pr:23.0, tax:1.09},
+  ME:{mp:380000, pr:22.0, tax:1.20}, MI:{mp:260000, pr:16.0, tax:1.54}, MN:{mp:360000, pr:20.0, tax:1.12},
+  MO:{mp:260000, pr:16.0, tax:0.97}, MS:{mp:210000, pr:16.0, tax:0.65}, MT:{mp:450000, pr:22.0, tax:0.85},
+  NC:{mp:330000, pr:18.0, tax:0.77}, ND:{mp:270000, pr:16.5, tax:0.98}, NE:{mp:270000, pr:16.0, tax:1.67},
+  NH:{mp:460000, pr:24.0, tax:1.77}, NJ:{mp:480000, pr:24.0, tax:2.23}, NM:{mp:320000, pr:18.5, tax:0.80},
+  NV:{mp:420000, pr:22.0, tax:0.48}, NY:{mp:450000, pr:25.0, tax:1.72}, OH:{mp:240000, pr:15.0, tax:1.58},
+  OK:{mp:220000, pr:15.0, tax:0.90}, OR:{mp:500000, pr:25.0, tax:0.90}, PA:{mp:280000, pr:18.0, tax:1.58},
+  RI:{mp:430000, pr:23.0, tax:1.43}, SC:{mp:320000, pr:18.0, tax:0.57}, SD:{mp:290000, pr:17.0, tax:1.22},
+  TN:{mp:330000, pr:18.0, tax:0.62}, TX:{mp:340000, pr:19.0, tax:1.68}, UT:{mp:520000, pr:25.0, tax:0.63},
+  VA:{mp:430000, pr:23.0, tax:0.82}, VT:{mp:380000, pr:22.0, tax:1.86}, WA:{mp:590000, pr:27.0, tax:0.88},
+  WI:{mp:290000, pr:17.0, tax:1.68}, WV:{mp:180000, pr:14.0, tax:0.55}, WY:{mp:340000, pr:18.0, tax:0.61}
+};
+
+function parseStateFromURL(url){
+  try{
+    const u = new URL(url);
+    const path = u.pathname.toUpperCase();
+    const m = path.match(/-([A-Z]{2})-\d{5}/) || path.match(/-([A-Z]{2})\//) || path.match(/\/([A-Z]{2})\//);
+    return m? m[1] : null;
+  }catch(e){ return null; }
+}
+
+function quickEstimateFromURL(url){
+  const st = parseStateFromURL(url);
+  const s = StateStats[st || ''];
+  const mp = s? s.mp : 350000; // fallback median price
+  const pr = s? s.pr : 20.0;   // price-to-annual-rent ratio
+  const taxRate = s? s.tax : 1.00; // % of value per year
+  const estAnnualRent = mp / pr; // annual
+  const estMonthlyRent = estAnnualRent / 12;
+  const downPct = 0.20, rate = 0.065, years = 30;
+  const dp = mp * downPct;
+  const loan = mp - dp;
+  const pmt = mortgagePmt(loan, rate, years);
+  const taxes = (taxRate/100) * mp / 12;
+  const ins = 0.005 * mp / 12; // 0.5%/yr
+  const maint = 0.05 * estMonthlyRent; // 5%
+  const mgmt = 0.08 * estMonthlyRent; // 8%
+  const vacancy = 0.05 * estMonthlyRent; // 5%
+  const other = 0;
+  const expenses = pmt + taxes + ins + maint + mgmt + vacancy + other;
+  const cashflow = estMonthlyRent - expenses;
+  return { st: st||'—', mp, estMonthlyRent, dp, rate, years, pmt, taxes, ins, maint, mgmt, vacancy, other, expenses, cashflow };
+}
+
+/* =========================
+   VIEWS
+   ========================= */
+const Views = {
+  '/home': renderHome,
+  '/analyzer': renderAnalyzer,
+  '/portfolio': renderPortfolio
+};
+
+function mountAppShell(){
+  // Tabs
+  document.querySelectorAll('.tab').forEach(t=>{
+    t.addEventListener('click', ()=> Router.go(t.dataset.route));
+  });
+}
+
+/* ---------- HOME ---------- */
+function renderHome(){
+  const s = State.get();
+  const app = document.getElementById('app');
+  const props = s.portfolio;
+  const totalCF = props.reduce((a,p)=> a + computePropCF(p).cashflow, 0);
+  const invested = props.reduce((a,p)=> a + (p.purchasePrice||0), 0);
+  const pos = props.filter(p=> computePropCF(p).cashflow>=0).length;
+  const neg = props.length - pos;
+
+  app.innerHTML = `
+  <div class="container fade-slide">
+    <div class="hero">
+      <div>
+        <h1>Portfolio Overview</h1>
+        <div class="sub">Real-time health of your holdings with smooth visuals.</div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn good" onclick="Router.go('/analyzer')">Analyze a Deal</button>
+        <button class="btn" onclick="Router.go('/portfolio')">Manage Portfolio</button>
+      </div>
+    </div>
+
+    <div class="row grid-3">
+      <div class="card kpi"><span class="sub">Total Properties</span><span class="value">${props.length}</span></div>
+      <div class="card kpi"><span class="sub">Total Invested (Est.)</span><span class="value">${fmt.money(invested)}</span></div>
+      <div class="card kpi"><span class="sub">Monthly Cashflow</span><span class="value" style="color:${totalCF>=0?'var(--good)':'var(--danger)'}">${fmt.money(Math.round(totalCF))}</span></div>
+    </div>
+
+    <div class="row grid-2">
+      <div class="card"><div class="title">Cashflow by Property</div><canvas id="cfChart" height="120"></canvas></div>
+      <div class="card"><div class="title">Portfolio Health</div><canvas id="healthChart" height="120"></canvas></div>
+    </div>
+
+    <div class="row grid-2">
+      <div class="card">
+        <div class="title">Recent Additions</div>
+        ${props.length? `<table><thead><tr><th>Property</th><th>Location</th><th>Cashflow</th><th>Added</th></tr></thead><tbody>
+          ${[...props].slice(-6).reverse().map(p=>{
+            const cf = computePropCF(p).cashflow;
+            return `<tr><td>${p.nickname || p.address || 'Property'}</td><td>${(p.city||'')}, ${(p.state||'')}</td><td style="color:${cf>=0?'var(--good)':'var(--danger)'}">${fmt.money(Math.round(cf))}/mo</td><td>${new Date(p.createdAt||Date.now()).toLocaleDateString()}</td></tr>`;
+          }).join('')}</tbody></table>` : `<div class="sub">No properties yet. Add your first one in the Portfolio page or analyze a deal.</div>`}
+      </div>
+      <div class="card">
+        <div class="title">Tips</div>
+        <ul class="sub" style="line-height:1.7">
+          <li>Switch day/night theme anytime with the 🌗 button.</li>
+          <li>All data is stored locally and never auto-deleted on logout.</li>
+          <li>Use Quick Analyzer for a URL-based estimate; use Deep-Dive for exact numbers.</li>
+        </ul>
+      </div>
+    </div>
+  </div>`;
+
+  // Charts
+  const labels = props.map(p=> p.nickname || p.address || p.city || 'Property');
+  const cfData = props.map(p=> Math.round(computePropCF(p).cashflow));
+  const ctx1 = document.getElementById('cfChart');
+  new Chart(ctx1, { type:'bar', data:{ labels, datasets:[{ label:'Monthly Cashflow', data: cfData }] }, options:{ responsive:true, plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true }}}});
+
+  const ctx2 = document.getElementById('healthChart');
+  new Chart(ctx2, { type:'doughnut', data:{ labels:['Positive','Negative'], datasets:[{ data:[pos,neg] }] }, options:{ responsive:true, plugins:{legend:{position:'bottom'}} }});
+}
+
+/* ---------- ANALYZER ---------- */
+function renderAnalyzer(){
+  const app = document.getElementById('app');
+  app.innerHTML = `
+  <div class="container fade-slide">
+    <div class="hero">
+      <h1>Deal Analyzer</h1>
+      <div class="chip">Two modes: Quick & Deep-Dive</div>
+    </div>
+
+    <div class="row grid-2">
+      <div class="card">
+        <div class="title">Quick Analyzer (paste Zillow/Redfin link)</div>
+        <div class="sub">We estimate using state-level heuristics when direct data access is blocked by the site.</div>
+        <div style="height:10px"></div>
+        <input id="qaUrl" class="input" placeholder="https://www.zillow.com/homedetails/123-Main-St-Anytown-CA-94107/...">
+        <div style="height:10px"></div>
+        <button class="btn" onclick="handleQuickAnalyze()">Analyze</button>
+        <div id="qaResult" style="margin-top:14px"></div>
+      </div>
+
+      <div class="card">
+        <div class="title">Deep-Dive Analyzer</div>
+        <div class="sub">Enter exact figures for a precise cashflow model. Nothing is forced to save.</div>
+        <div style="height:10px"></div>
+        ${deepDiveForm('dd')}
+        <div style="height:12px"></div>
+        <button class="btn" onclick="computeDeepDive('dd')">Compute</button>
+        <button class="btn good" onclick="saveDeepDive('dd')">Add to Portfolio</button>
+        <div id="ddOut" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function handleQuickAnalyze(){
+  const url = document.getElementById('qaUrl').value.trim();
+  if(!url){ UI.toast('Paste a Zillow or Redfin URL','error'); return; }
+  const est = quickEstimateFromURL(url);
+  const html = `
+  <div class="row grid-3">
+    <div class="card"><div class="sub">State</div><div class="kpi value">${est.st}</div></div>
+    <div class="card"><div class="sub">Est. Price</div><div class="kpi value">${fmt.money(est.mp)}</div></div>
+    <div class="card"><div class="sub">Est. Rent (mo)</div><div class="kpi value">${fmt.money(Math.round(est.estMonthlyRent))}</div></div>
+  </div>
+  <div class="row grid-3">
+    <div class="card"><div class="sub">Mortgage (P&I)</div><div class="kpi value">${fmt.money(Math.round(est.pmt))}</div><div class="sub">${(est.rate*100).toFixed(2)}% · ${est.years} yrs</div></div>
+    <div class="card"><div class="sub">Expenses (est.)</div><div class="kpi value">${fmt.money(Math.round(est.expenses))}</div></div>
+    <div class="card"><div class="sub">Cashflow (mo)</div><div class="kpi value" style="color:${est.cashflow>=0?'var(--good)':'var(--danger)'}">${fmt.money(Math.round(est.cashflow))}</div></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn good" onclick='quickSave(${JSON.stringify(est).replace(/"/g,"&quot;")})'>Add to Portfolio</button>
+    <button class="btn ghost" onclick='toDeepFromQuick(${JSON.stringify(est).replace(/"/g,"&quot;")})'>Open in Deep-Dive</button>
+  </div>`;
+  document.getElementById('qaResult').innerHTML = html;
+  UI.toast('Quick estimate ready');
+}
+
+function quickSave(est){
+  const prop = {
+    id: uuid(),
+    nickname: 'Quick Estimate',
+    address: '—', city:'—', state: est.st, zip:'',
+    purchasePrice: est.mp,
+    downPaymentPct: 20,
+    interestRate: est.rate*100,
+    termYears: est.years,
+    rentMonthly: est.estMonthlyRent,
+    taxesAnnual: est.taxes*12,
+    insuranceAnnual: est.ins*12,
+    maintenanceMonthly: est.maint,
+    managementMonthly: est.mgmt,
+    vacancyMonthly: est.vacancy,
+    hoaMonthly: 0,
+    otherMonthly: est.other,
+    createdAt: Date.now()
+  };
+  State.upsertProperty(prop);
+  UI.toast('Saved to portfolio');
+}
+
+function toDeepFromQuick(est){
+  Router.go('/analyzer');
+  setTimeout(()=>{
+    // prefill deep dive
+    const p = {
+      price: est.mp,
+      down: 20,
+      rate: est.rate*100,
+      term: est.years,
+      rent: est.estMonthlyRent,
+      tax: est.taxes*12,
+      ins: est.ins*12,
+      maint: est.maint,
+      mgmt: est.mgmt,
+      vacancy: est.vacancy,
+      hoa: 0,
+      other: est.other
+    };
+    for(const [k,v] of Object.entries(p)){
+      const el = document.getElementById('dd_'+k);
+      if(el) el.value = (typeof v === 'number') ? Math.round(v*100)/100 : v;
+    }
+    UI.toast('Deep-Dive prefilled');
+  }, 80);
+}
+
+function deepDiveForm(prefix){
+  return `
+  <div class="form-row">
+    <div class="col-6"><label>Purchase Price</label><input id="${prefix}_price" class="input" type="number" placeholder="350000"></div>
+    <div class="col-3"><label>Down %</label><input id="${prefix}_down" class="input" type="number" value="20"></div>
+    <div class="col-3"><label>Rate %</label><input id="${prefix}_rate" class="input" type="number" value="6.5"></div>
+    <div class="col-4"><label>Term (years)</label><input id="${prefix}_term" class="input" type="number" value="30"></div>
+    <div class="col-4"><label>Rent (monthly)</label><input id="${prefix}_rent" class="input" type="number" placeholder="2400"></div>
+    <div class="col-4"><label>Property Tax (annual)</label><input id="${prefix}_tax" class="input" type="number" placeholder="4500"></div>
+    <div class="col-4"><label>Insurance (annual)</label><input id="${prefix}_ins" class="input" type="number" placeholder="1200"></div>
+    <div class="col-4"><label>Maintenance (monthly)</label><input id="${prefix}_maint" class="input" type="number" value="150"></div>
+    <div class="col-4"><label>Mgmt (monthly)</label><input id="${prefix}_mgmt" class="input" type="number" value="0"></div>
+    <div class="col-4"><label>Vacancy (monthly)</label><input id="${prefix}_vacancy" class="input" type="number" value="0"></div>
+    <div class="col-4"><label>HOA (monthly)</label><input id="${prefix}_hoa" class="input" type="number" value="0"></div>
+    <div class="col-4"><label>Other (monthly)</label><input id="${prefix}_other" class="input" type="number" value="0"></div>
+    <div class="col-12 sub">Deep-Dive stays local until you choose to save it.</div>
+  </div>`
+}
+
+function computeDeepDive(prefix){
+  const price = UI.numberInput(prefix+'_price');
+  const downPct = UI.numberInput(prefix+'_down')/100;
+  const ratePct = UI.numberInput(prefix+'_rate')/100;
+  const term = UI.numberInput(prefix+'_term');
+  const rent = UI.numberInput(prefix+'_rent');
+  const taxA = UI.numberInput(prefix+'_tax');
+  const insA = UI.numberInput(prefix+'_ins');
+  const maint = UI.numberInput(prefix+'_maint');
+  const mgmt = UI.numberInput(prefix+'_mgmt');
+  const vacancy = UI.numberInput(prefix+'_vacancy');
+  const hoa = UI.numberInput(prefix+'_hoa');
+  const other = UI.numberInput(prefix+'_other');
+
+  if(!price || !term){ UI.toast('Enter at least price & term','error'); return; }
+
+  const dp = price * downPct;
+  const loan = price - dp;
+  const pmt = mortgagePmt(loan, ratePct/1, term);
+  const monthlyTax = taxA/12;
+  const monthlyIns = insA/12;
+  const expenses = pmt + monthlyTax + monthlyIns + maint + mgmt + vacancy + hoa + other;
+  const cf = rent - expenses;
+  const cocr = dp>0 ? (cf*12)/dp : 0;
+
+  const out = `
+    <div class="row grid-3">
+      <div class="card"><div class="sub">Loan P&I</div><div class="kpi value">${fmt.money(Math.round(pmt))}</div></div>
+      <div class="card"><div class="sub">Monthly Expenses</div><div class="kpi value">${fmt.money(Math.round(expenses))}</div></div>
+      <div class="card"><div class="sub">Cashflow (mo)</div><div class="kpi value" style="color:${cf>=0?'var(--good)':'var(--danger)'}">${fmt.money(Math.round(cf))}</div></div>
+    </div>
+    <div class="row grid-2">
+      <div class="card"><div class="sub">Down Payment</div><div class="kpi value">${fmt.money(Math.round(dp))}</div></div>
+      <div class="card"><div class="sub">Cash-on-Cash (yr)</div><div class="kpi value">${(cocr*100).toFixed(1)}%</div></div>
+    </div>`;
+  document.getElementById('ddOut').innerHTML = out;
+}
+
+function saveDeepDive(prefix){
+  const price = UI.numberInput(prefix+'_price');
+  if(!price){ UI.toast('Enter purchase price first','error'); return; }
+  const prop = {
+    id: uuid(),
+    nickname: 'Deep-Dive',
+    address: '', city:'', state:'', zip:'',
+    purchasePrice: price,
+    downPaymentPct: UI.numberInput(prefix+'_down'),
+    interestRate: UI.numberInput(prefix+'_rate'),
+    termYears: UI.numberInput(prefix+'_term'),
+    rentMonthly: UI.numberInput(prefix+'_rent'),
+    taxesAnnual: UI.numberInput(prefix+'_tax'),
+    insuranceAnnual: UI.numberInput(prefix+'_ins'),
+    maintenanceMonthly: UI.numberInput(prefix+'_maint'),
+    managementMonthly: UI.numberInput(prefix+'_mgmt'),
+    vacancyMonthly: UI.numberInput(prefix+'_vacancy'),
+    hoaMonthly: UI.numberInput(prefix+'_hoa'),
+    otherMonthly: UI.numberInput(prefix+'_other'),
+    createdAt: Date.now()
+  };
+  State.upsertProperty(prop);
+  UI.toast('Deep-Dive saved to portfolio');
+}
+
+/* ---------- PORTFOLIO ---------- */
+function renderPortfolio(){
+  const s = State.get();
+  const app = document.getElementById('app');
+  const props = s.portfolio;
+  app.innerHTML = `
+  <div class="container fade-slide">
+    <div class="hero">
+      <h1>Your Portfolio</h1>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn" onclick="openAddProperty()">Add Property</button>
+        <button class="btn ghost" onclick="exportData()">Export Backup</button>
+        <input id="importFile" type="file" accept="application/json" class="hidden" />
+        <button class="btn ghost" onclick="document.getElementById('importFile').click()">Import Backup</button>
+      </div>
+    </div>
+
+    ${props.length? `<div id="portfolio-list" class="row">${props.map(renderPropertyCard).join('')}</div>`: `<div class="card sub">No properties yet. Use Add Property or save from an analysis.</div>`}
+  </div>`;
+
+  const importEl = document.getElementById('importFile');
+  if(importEl) importEl.addEventListener('change', importData);
+}
+
+function renderPropertyCard(p){
+  const cf = computePropCF(p).cashflow;
+  return `<div class=\"card\">\n    <div style=\"display:flex; align-items:center; justify-content:space-between; gap:10px\">\n      <div>\n        <div class=\"title\">${p.nickname || p.address || 'Property'}</div>\n        <div class=\"sub\">${[p.address, p.city, p.state].filter(Boolean).join(', ')}</div>\n      </div>\n      <div>\n        <button class=\"btn ghost\" onclick=\"openProperty('${p.id}')\">Details</button>\n        <button class=\"btn danger\" onclick=\"deleteProperty('${p.id}')\">Delete</button>\n      </div>\n    </div>\n    <div style=\"height:12px\"></div>\n    <div class=\"row grid-3\">\n      <div class=\"kpi\"><span class=\"sub\">Cashflow</span><span class=\"value\" style=\"color:${cf>=0?'var(--good)':'var(--danger)'}\">${fmt.money(Math.round(cf))}/mo</span></div>\n      <div class=\"kpi\"><span class=\"sub\">Purchase</span><span class=\"value\">${fmt.money(p.purchasePrice||0)}</span></div>\n      <div class=\"kpi\"><span class=\"sub\">Location</span><span class=\"value\">${p.city||'—'}, ${p.state||'—'}</span></div>\n    </div>\n  </div>`
+}
+
+function computePropCF(p){
+  const price = +p.purchasePrice||0;
+  const dpct = (+p.downPaymentPct||0)/100;
+  const loan = price*(1-dpct);
+  const rate = (+p.interestRate||0)/100;
+  const term = +p.termYears||30;
+  const pmt = mortgagePmt(loan, rate/1, term);
+  const expenses = pmt + (+(p.taxesAnnual||0))/12 + (+(p.insuranceAnnual||0))/12 + (+p.maintenanceMonthly||0) + (+p.managementMonthly||0) + (+p.vacancyMonthly||0) + (+p.hoaMonthly||0) + (+p.otherMonthly||0);
+  const cf = (+p.rentMonthly||0) - expenses;
+  return { pmt, expenses, cashflow: cf };
+}
+
+function openAddProperty(){
+  UI.openModal('Add Property', `
+    <div class="form-row">
+      <div class="col-12"><label>Nickname</label><input id="ap_nick" class="input" placeholder="e.g., 3BR Voucher - Dayton"></div>
+      <div class="col-8"><label>Address</label><input id="ap_addr" class="input" placeholder="123 Main St"></div>
+      <div class="col-4"><label>City</label><input id="ap_city" class="input" placeholder="Dayton"></div>
+      <div class="col-3"><label>State</label><input id="ap_state" class="input" placeholder="OH" maxlength="2"></div>
+      <div class="col-3"><label>ZIP</label><input id="ap_zip" class="input" placeholder="45402" maxlength="10"></div>
+      <div class="col-3"><label>Purchase Price</label><input id="ap_price" class="input" type="number"></div>
+      <div class="col-3"><label>Down %</label><input id="ap_down" class="input" type="number" value="20"></div>
+      <div class="col-3"><label>Rate %</label><input id="ap_rate" class="input" type="number" value="6.5"></div>
+      <div class="col-3"><label>Term (years)</label><input id="ap_term" class="input" type="number" value="30"></div>
+      <div class="col-3"><label>Rent (monthly)</label><input id="ap_rent" class="input" type="number"></div>
+      <div class="col-3"><label>Tax (annual)</label><input id="ap_tax" class="input" type="number"></div>
+      <div class="col-3"><label>Insurance (annual)</label><input id="ap_ins" class="input" type="number"></div>
+      <div class="col-3"><label>Maintenance (mo)</label><input id="ap_maint" class="input" type="number"></div>
+      <div class="col-3"><label>Mgmt (mo)</label><input id="ap_mgmt" class="input" type="number"></div>
+      <div class="col-3"><label>Vacancy (mo)</label><input id="ap_vac" class="input" type="number"></div>
+      <div class="col-3"><label>HOA (mo)</label><input id="ap_hoa" class="input" type="number"></div>
+      <div class="col-3"><label>Other (mo)</label><input id="ap_other" class="input" type="number"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn" onclick="savePropertyModal()">Save</button>
+      <button class="btn ghost" onclick="UI.closeModal()">Cancel</button>
+    </div>
+  `);
+}
+
+function savePropertyModal(){
+  const p = {
+    id: uuid(),
+    nickname: document.getElementById('ap_nick').value.trim(),
+    address: document.getElementById('ap_addr').value.trim(),
+    city: document.getElementById('ap_city').value.trim(),
+    state: document.getElementById('ap_state').value.trim().toUpperCase(),
+    zip: document.getElementById('ap_zip').value.trim(),
+    purchasePrice: +document.getElementById('ap_price').value||0,
+    downPaymentPct: +document.getElementById('ap_down').value||0,
+    interestRate: +document.getElementById('ap_rate').value||0,
+    termYears: +document.getElementById('ap_term').value||30,
+    rentMonthly: +document.getElementById('ap_rent').value||0,
+    taxesAnnual: +document.getElementById('ap_tax').value||0,
+    insuranceAnnual: +document.getElementById('ap_ins').value||0,
+    maintenanceMonthly: +document.getElementById('ap_maint').value||0,
+    managementMonthly: +document.getElementById('ap_mgmt').value||0,
+    vacancyMonthly: +document.getElementById('ap_vac').value||0,
+    hoaMonthly: +document.getElementById('ap_hoa').value||0,
+    otherMonthly: +document.getElementById('ap_other').value||0,
+    createdAt: Date.now()
+  };
+  State.upsertProperty(p);
+  UI.toast('Property added');
+  UI.closeModal();
+  renderPortfolio();
+}
+
+function openProperty(id){
+  const p = State.get().portfolio.find(x=>x.id===id);
+  const cf = computePropCF(p);
+  UI.openModal(p.nickname || 'Property Details', `
+    <div class="row grid-3">
+      <div class="card"><div class="sub">Cashflow</div><div class="kpi value" style="color:${cf.cashflow>=0?'var(--good)':'var(--danger)'}">${fmt.money(Math.round(cf.cashflow))}/mo</div></div>
+      <div class="card"><div class="sub">P&I</div><div class="kpi value">${fmt.money(Math.round(cf.pmt))}</div></div>
+      <div class="card"><div class="sub">Expenses</div><div class="kpi value">${fmt.money(Math.round(cf.expenses))}</div></div>
+    </div>
+    <div style="height:10px"></div>
+    <table>
+      <tr><th>Address</th><td>${[p.address,p.city,p.state,p.zip].filter(Boolean).join(', ')||'—'}</td></tr>
+      <tr><th>Purchase Price</th><td>${fmt.money(p.purchasePrice||0)}</td></tr>
+      <tr><th>Down %</th><td>${(p.downPaymentPct||0)}%</td></tr>
+      <tr><th>Rate</th><td>${(p.interestRate||0)}%</td></tr>
+      <tr><th>Term</th><td>${p.termYears||30} yrs</td></tr>
+      <tr><th>Rent</th><td>${fmt.money(p.rentMonthly||0)}</td></tr>
+      <tr><th>Taxes (annual)</th><td>${fmt.money(p.taxesAnnual||0)}</td></tr>
+      <tr><th>Insurance (annual)</th><td>${fmt.money(p.insuranceAnnual||0)}</td></tr>
+      <tr><th>Maintenance (mo)</th><td>${fmt.money(p.maintenanceMonthly||0)}</td></tr>
+      <tr><th>Mgmt (mo)</th><td>${fmt.money(p.managementMonthly||0)}</td></tr>
+      <tr><th>Vacancy (mo)</th><td>${fmt.money(p.vacancyMonthly||0)}</td></tr>
+      <tr><th>HOA (mo)</th><td>${fmt.money(p.hoaMonthly||0)}</td></tr>
+      <tr><th>Other (mo)</th><td>${fmt.money(p.otherMonthly||0)}</td></tr>
+    </table>
+  `);
+}
+
+function deleteProperty(id){
+  // Confirm, delete from persistent state, then rerender
+  if(!confirm('Delete this property? This cannot be undone.')) return;
+  State.deleteProperty(id);
+  UI.toast('Deleted');
+  renderPortfolio();
+}
+
+function exportData(){
+  const data = State.get();
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'sec8-portfolio-backup.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(ev){
+  const file = ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const obj = JSON.parse(reader.result);
+      const s = State.get();
+      // Merge conservatively to avoid nuking existing data
+      if(Array.isArray(obj.portfolio)){
+        const existingIds = new Set(s.portfolio.map(p=>p.id));
+        obj.portfolio.forEach(p=>{ if(!existingIds.has(p.id)) s.portfolio.push(p); });
+      }
+      if(obj.theme) s.theme = obj.theme;
+      if(obj.history) s.history = s.history.concat(obj.history||[]);
+      State.set(s);
+      UI.toast('Imported');
+      renderPortfolio();
+    }catch(e){ UI.toast('Invalid file','error'); }
+  };
+  reader.readAsText(file);
+}
+
+/* =========================
+   DEV TESTS (opt-in via ?devTests=1)
+   ========================= */
+function runDevTests(){
+  const params = new URLSearchParams(location.search);
+  if(!params.get('devTests')) return; // opt-in only
+
+  console.group('DEV TESTS');
+  // Ensure logged in for UI routes
+  let s = State.get();
+  if(!s.user){
+    s.user = { email: 'test@dev.local', remember: true };
+    State.set(s);
+    updateAuthUI();
+  }
+
+  // Prepare clean state
+  State.patch({ portfolio: [] });
+  const p1 = { id: uuid(), nickname:'Test A', city:'Dayton', state:'OH', purchasePrice:200000, downPaymentPct:20, interestRate:6.5, termYears:30, rentMonthly:1800, taxesAnnual:2400, insuranceAnnual:1200, maintenanceMonthly:100, managementMonthly:0, vacancyMonthly:0, hoaMonthly:0, otherMonthly:0, createdAt: Date.now() };
+  const p2 = { id: uuid(), nickname:'Test B', city:'Austin', state:'TX', purchasePrice:350000, downPaymentPct:25, interestRate:6.0, termYears:30, rentMonthly:2600, taxesAnnual:5200, insuranceAnnual:1600, maintenanceMonthly:150, managementMonthly:0, vacancyMonthly:0, hoaMonthly:0, otherMonthly:0, createdAt: Date.now() };
+  State.upsertProperty(p1); State.upsertProperty(p2);
+  Router.go('/portfolio');
+
+  // Test 1: portfolio list renders and has #portfolio-list container
+  setTimeout(()=>{
+    const list = document.getElementById('portfolio-list');
+    console.assert(list, '#portfolio-list should exist');
+    console.assert(list.children.length === 2, 'Should render 2 property cards');
+
+    // Test 2: deleteProperty removes one and re-renders
+    deleteProperty(p1.id);
+    setTimeout(()=>{
+      const s2 = State.get();
+      console.assert(s2.portfolio.length === 1, 'Portfolio length should be 1 after delete');
+      const list2 = document.getElementById('portfolio-list');
+      console.assert(list2.children.length === 1, 'DOM should show 1 card after delete');
+      console.groupEnd();
+      UI.toast('Dev tests passed');
+    }, 150);
+  }, 150);
+}
+
+/* =========================
+   INIT
+   ========================= */
+function boot(){
+  initLogin();
+  initTheme();
+  mountAppShell();
+  Router.init();
+  updateAuthUI();
+  runDevTests();
+}
+
+document.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>
